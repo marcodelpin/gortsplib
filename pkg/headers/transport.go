@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/bluenviron/gortsplib/v5/pkg/base"
+	"github.com/bluenviron/gortsplib/v5/pkg/headers/internal"
 )
 
 func parsePorts(val string) (*[2]int, error) {
@@ -153,16 +154,14 @@ func (h *Transport) Unmarshal(v base.HeaderValue) error {
 		return fmt.Errorf("value provided multiple times (%v)", v)
 	}
 
-	kvs, err := keyValParse(v[0], ';')
+	kvs, err := internal.KeyValParse(v[0], ';')
 	if err != nil {
 		return err
 	}
 
 	profileFound := false
 
-	for k, rv := range kvs {
-		v := rv
-
+	for k, v := range kvs {
 		switch k {
 		case "RTP/AVP", "RTP/AVP/UDP":
 			h.Profile = TransportProfileAVP
