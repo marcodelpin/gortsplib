@@ -84,6 +84,7 @@ func (st *senderReportTestSession) push(t *testing.T, cb func() error) {
 // newSenderReportTestSession sets up and plays a TCP session with one media,
 // whose sender reports fall due every period.
 func newSenderReportTestSession(t *testing.T, period time.Duration) *senderReportTestSession {
+	t.Helper()
 	st := &senderReportTestSession{}
 	sessions := make(chan *ServerSession, 1)
 
@@ -190,6 +191,7 @@ func (st *senderReportTestSession) instrument() (chan struct{}, *atomic.Int64) {
 }
 
 func waitDue(t *testing.T, due chan struct{}, n int) {
+	t.Helper()
 	for range n {
 		select {
 		case <-due:
@@ -206,6 +208,7 @@ func waitDue(t *testing.T, due chan struct{}, n int) {
 // (a writer that a PAUSE removed, a report still pending): the second
 // notification after the drain comes from a report that started after it.
 func waitNextDue(t *testing.T, due chan struct{}) {
+	t.Helper()
 	for {
 		select {
 		case <-due:
@@ -281,6 +284,7 @@ func TestServerSessionSenderReportPendingBound(t *testing.T) {
 // of a write queue, waiting for its writer to exit: by then the queue
 // is closed and its pending entries are discarded.
 func waitWriterClosing(t *testing.T) {
+	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	buf := make([]byte, 1<<20)
 
