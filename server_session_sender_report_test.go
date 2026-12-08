@@ -228,6 +228,7 @@ func waitNextDue(t *testing.T, due chan struct{}) {
 func (st *senderReportTestSession) writeUntilMarker(
 	t *testing.T, release func(error), written *atomic.Int64,
 ) int64 {
+	t.Helper()
 	marker := make(chan int64, 1)
 	st.push(t, func() error {
 		marker <- written.Load()
