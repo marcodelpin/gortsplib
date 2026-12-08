@@ -240,6 +240,17 @@ func (d *Decoder) Decode(pkt *rtp.Packet) ([]byte, error) {
 			return nil, fmt.Errorf("received wrong fragment")
 		}
 
+		if len(byts) == 0 {
+			d.resetFragments()
+			return nil, fmt.Errorf("empty fragment")
+		}
+
+		if d.fragmentsSize+len(byts) > jpeg.MaxImageSize {
+			errSize := d.fragmentsSize + len(byts)
+			d.resetFragments()
+			return nil, fmt.Errorf("image size (%d) is too big, maximum is %d", errSize, jpeg.MaxImageSize)
+		}
+
 		d.fragmentsSize += len(byts)
 		d.fragments = append(d.fragments, byts)
 	}

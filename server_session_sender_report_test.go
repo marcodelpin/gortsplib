@@ -356,30 +356,27 @@ func TestServerSessionSenderReportPendingAfterPause(t *testing.T) {
 	require.NotZero(t, st.writeUntilMarker(t, func(error) {}, written))
 }
 
-// the public sender report period is the one the senders get, zero keeps
-// the default, and a period set on the private field (by a test) is kept.
+// the public sender report period is the one the senders get,
+// and zero takes the default.
 func TestServerSenderReportPeriod(t *testing.T) {
 	for _, ca := range []struct {
-		name    string
-		set     time.Duration
-		private time.Duration
-		want    time.Duration
+		name string
+		set  time.Duration
+		want time.Duration
 	}{
-		{"default", 0, 0, 10 * time.Second},
-		{"set", 20 * time.Millisecond, 0, 20 * time.Millisecond},
-		{"private", 0, 30 * time.Millisecond, 30 * time.Millisecond},
+		{"default", 0, 10 * time.Second},
+		{"set", 20 * time.Millisecond, 20 * time.Millisecond},
 	} {
 		t.Run(ca.name, func(t *testing.T) {
 			s := &Server{
 				RTSPAddress:        "127.0.0.1:0",
 				SenderReportPeriod: ca.set,
-				senderReportPeriod: ca.private,
 			}
 			err := s.Start()
 			require.NoError(t, err)
 			defer s.Close()
 
-			require.Equal(t, ca.want, s.senderReportPeriod)
+			require.Equal(t, ca.want, s.SenderReportPeriod)
 		})
 	}
 }
@@ -395,14 +392,14 @@ func TestServerSenderReportPeriodRestart(t *testing.T) {
 	s.SenderReportPeriod = 20 * time.Millisecond
 	err = s.Start()
 	require.NoError(t, err)
-	require.Equal(t, 20*time.Millisecond, s.senderReportPeriod)
+	require.Equal(t, 20*time.Millisecond, s.SenderReportPeriod)
 	s.Close()
 
 	s.SenderReportPeriod = 0
 	err = s.Start()
 	require.NoError(t, err)
 	defer s.Close()
-	require.Equal(t, 10*time.Second, s.senderReportPeriod)
+	require.Equal(t, 10*time.Second, s.SenderReportPeriod)
 }
 
 // a negative sender report period is refused by Start,

@@ -128,7 +128,7 @@ func (st *ServerStream) Close() {
 
 // WritePacketRTP writes a RTP packet to all the readers of the stream.
 func (st *ServerStream) WritePacketRTP(medi *description.Media, pkt *rtp.Packet) error {
-	return st.WritePacketRTPWithNTP(medi, pkt, st.Server.timeNow())
+	return st.WritePacketRTPWithNTP(medi, pkt, st.Server.TimeNow())
 }
 
 // WritePacketRTPWithNTP writes a RTP packet to all the readers of the stream.
@@ -238,10 +238,7 @@ func (st *ServerStream) Stats() *ServerStreamStats {
 	}
 }
 
-func (st *ServerStream) readerAdd(
-	ss *ServerSession,
-	clientPorts *[2]int,
-) error {
+func (st *ServerStream) readerAdd(ss *ServerSession) error {
 	st.mutex.Lock()
 	defer st.mutex.Unlock()
 
@@ -249,22 +246,7 @@ func (st *ServerStream) readerAdd(
 		return liberrors.ErrServerStreamClosed{}
 	}
 
-	switch ss.setuppedTransport.Protocol {
-	case ProtocolUDP:
-		// check whether UDP ports and IP are already assigned to another reader
-		for r := range st.readers {
-			if r.setuppedTransport.Protocol == ProtocolUDP &&
-				r.author.ip().Equal(ss.author.ip()) &&
-				r.author.zone() == ss.author.zone() {
-				for _, rt := range r.setuppedMedias {
-					if rt.udpRTPReadPort == clientPorts[0] {
-						return liberrors.ErrServerUDPPortsAlreadyInUse{Port: rt.udpRTPReadPort}
-					}
-				}
-			}
-		}
-
-	case ProtocolUDPMulticast:
+	if ss.setuppedTransport.Protocol == ProtocolUDPMulticast {
 		if st.multicastReaderCount == 0 {
 			for i, medi := range st.Desc.Medias {
 				ssm := st.medias[medi]
@@ -320,8 +302,8 @@ func (st *ServerStream) readerAdd(
 
 				for _, ssf := range ssm.formats {
 					smf := &serverMulticastWriterFormat{
-						senderReportPeriod:       st.Server.senderReportPeriod,
-						timeNow:                  st.Server.timeNow,
+						senderReportPeriod:       st.Server.SenderReportPeriod,
+						timeNow:                  st.Server.TimeNow,
 						disableRTCPSenderReports: st.Server.DisableRTCPSenderReports,
 						smm:                      smm,
 						format:                   ssf.format,
@@ -376,8 +358,8 @@ func (st *ServerStream) readerSetActive(ss *ServerSession) {
 	if ss.setuppedTransport.Protocol == ProtocolUDPMulticast {
 		for medi, sm := range ss.setuppedMedias {
 			streamMedia := st.medias[medi]
-			streamMedia.multicastWriter.rtcpl.addClient(
-				ss.author.ip(), streamMedia.multicastWriter.rtcpl.port(), sm.readPacketRTCPUDPPlay)
+			streamMedia.multicastWriter.rtcpl.activateSharedClient(
+				ss.author.ip(), streamMedia.multicastWriter.rtcpl.port(), ss, sm.readPacketRTCPUDPPlay)
 		}
 	} else {
 		st.activeUnicastReaders[ss] = struct{}{}
@@ -399,7 +381,7 @@ func (st *ServerStream) readerSetInactiveUnsafe(ss *ServerSession) {
 	if ss.setuppedTransport.Protocol == ProtocolUDPMulticast {
 		for medi := range ss.setuppedMedias {
 			streamMedia := st.medias[medi]
-			streamMedia.multicastWriter.rtcpl.removeClient(ss.author.ip(), streamMedia.multicastWriter.rtcpl.port())
+			streamMedia.multicastWriter.rtcpl.removeSharedClient(ss.author.ip(), streamMedia.multicastWriter.rtcpl.port(), ss)
 		}
 	} else {
 		delete(st.activeUnicastReaders, ss)
@@ -426,7 +408,7 @@ func (st *ServerStream) descForDescribe(
 			var keyMgmtMikey *mikey.Message
 			if st.Server.TLSConfig != nil {
 				var err error
-				keyMgmtMikey, err = contextToMikey(sm.srtpOutCtx)
+				keyMgmtMikey, err = sm.srtpOutCtx.ToMIKEY()
 				if err != nil {
 					return nil, err
 				}

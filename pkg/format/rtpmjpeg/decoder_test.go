@@ -289,3 +289,46 @@ func FuzzDecoder(f *testing.F) {
 		}
 	})
 }
+
+func mjpegPacket(seq uint16, offset int, data []byte) *rtp.Packet {
+	return &rtp.Packet{
+		Header: rtp.Header{SequenceNumber: seq, Timestamp: 1},
+		Payload: append([]byte{
+			0, byte(offset >> 16), byte(offset >> 8), byte(offset),
+			0, 50, 8, 8,
+		}, data...),
+	}
+}
+
+func TestDecodeErrorEmptyContinuation(t *testing.T) {
+	var d rtpmjpeg.Decoder
+	err := d.Init()
+	require.NoError(t, err)
+
+	_, err = d.Decode(mjpegPacket(1, 0, []byte{1, 2, 3}))
+	require.ErrorIs(t, err, rtpmjpeg.ErrMorePacketsNeeded)
+
+	_, err = d.Decode(mjpegPacket(2, 3, nil))
+	require.EqualError(t, err, "empty fragment")
+}
+
+func TestDecodeErrorImageTooBig(t *testing.T) {
+	var d rtpmjpeg.Decoder
+	err := d.Init()
+	require.NoError(t, err)
+
+	chunk := make([]byte, 1400)
+
+	_, err = d.Decode(mjpegPacket(0, 0, chunk))
+	require.ErrorIs(t, err, rtpmjpeg.ErrMorePacketsNeeded)
+
+	for i := 1; i < 10000; i++ {
+		_, err = d.Decode(mjpegPacket(uint16(i), i*len(chunk), chunk))
+		if !errors.Is(err, rtpmjpeg.ErrMorePacketsNeeded) {
+			require.ErrorContains(t, err, "image size")
+			return
+		}
+	}
+
+	t.Fatal("size limit not enforced")
+}

@@ -46,8 +46,8 @@ func (ssf *serverSessionFormat) initialize() {
 			ClockRate:            ssf.format.ClockRate(),
 			LocalSSRC:            ssf.localSSRC,
 			UnrealiableTransport: udp,
-			Period:               ssf.ssm.ss.s.receiverReportPeriod,
-			TimeNow:              ssf.ssm.ss.s.timeNow,
+			Period:               ssf.ssm.ss.s.ReceiverReportPeriod,
+			TimeNow:              ssf.ssm.ss.s.TimeNow,
 			WritePacketRTCP: func(pkt rtcp.Packet) {
 				if udp {
 					ssf.ssm.writePacketRTCP(pkt) //nolint:errcheck
@@ -61,8 +61,8 @@ func (ssf *serverSessionFormat) initialize() {
 	} else {
 		ssf.rtpSender = &rtpsender.Sender{
 			ClockRate: ssf.format.ClockRate(),
-			Period:    ssf.ssm.ss.s.senderReportPeriod,
-			TimeNow:   ssf.ssm.ss.s.timeNow,
+			Period:    ssf.ssm.ss.s.SenderReportPeriod,
+			TimeNow:   ssf.ssm.ss.s.TimeNow,
 			WritePacketRTCP: func(pkt rtcp.Packet) {
 				if !ssf.ssm.ss.s.DisableRTCPSenderReports {
 					// keep at most one sender report in the write queue:
@@ -310,7 +310,7 @@ func (ssf *serverSessionFormat) writePacketRTP(pkt *rtp.Packet, ntp time.Time) e
 	var encr []byte
 	if ssf.ssm.srtpOutCtx != nil {
 		encr = make([]byte, ssf.ssm.ss.s.MaxPacketSize)
-		encr, err = ssf.ssm.srtpOutCtx.encryptRTP(encr, plain, &pkt.Header)
+		encr, err = ssf.ssm.srtpOutCtx.EncryptRTP(encr, plain, &pkt.Header)
 		if err != nil {
 			return err
 		}
