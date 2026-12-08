@@ -33,6 +33,7 @@ type senderReportTestSession struct {
 }
 
 func (st *senderReportTestSession) request(t *testing.T, method base.Method) {
+	t.Helper()
 	st.cseq++
 	res, err := writeReqReadRes(st.conn, base.Request{
 		Method: method,
@@ -50,6 +51,7 @@ func (st *senderReportTestSession) request(t *testing.T, method base.Method) {
 // the writer until the returned function is called with the error
 // the function must return. It returns once the writer runs the function.
 func (st *senderReportTestSession) holdWriter(t *testing.T) func(error) {
+	t.Helper()
 	running := make(chan struct{})
 	release := make(chan error, 1)
 	st.push(t, func() error {
@@ -73,6 +75,7 @@ func (st *senderReportTestSession) holdWriter(t *testing.T) func(error) {
 }
 
 func (st *senderReportTestSession) push(t *testing.T, cb func() error) {
+	t.Helper()
 	st.ss.writerMutex.RLock()
 	defer st.ss.writerMutex.RUnlock()
 	require.True(t, st.ss.writer.Push(cb))
