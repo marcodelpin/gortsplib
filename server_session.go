@@ -3,6 +3,7 @@ package gortsplib
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -578,14 +579,14 @@ func (ss *ServerSession) destroyWriter() {
 }
 
 func (ss *ServerSession) reserveUDPClientPorts(clientPorts *[2]int) error {
-	err := ss.s.udpRTPListener.addClient(ss.author.ip(), clientPorts[0])
+	err := ss.s.udpRTPListener.addClient(ss.author.ipAddr(), clientPorts[0])
 	if err != nil {
 		return liberrors.ErrServerUDPPortsAlreadyInUse{Port: clientPorts[0]}
 	}
 
-	err = ss.s.udpRTCPListener.addClient(ss.author.ip(), clientPorts[1])
+	err = ss.s.udpRTCPListener.addClient(ss.author.ipAddr(), clientPorts[1])
 	if err != nil {
-		ss.s.udpRTPListener.removeClient(ss.author.ip(), clientPorts[0])
+		ss.s.udpRTPListener.removeClient(ss.author.ipAddr(), clientPorts[0])
 		return liberrors.ErrServerUDPPortsAlreadyInUse{Port: clientPorts[1]}
 	}
 
@@ -593,8 +594,8 @@ func (ss *ServerSession) reserveUDPClientPorts(clientPorts *[2]int) error {
 }
 
 func (ss *ServerSession) releaseUDPClientPorts(clientPorts *[2]int) {
-	ss.s.udpRTPListener.removeClient(ss.author.ip(), clientPorts[0])
-	ss.s.udpRTCPListener.removeClient(ss.author.ip(), clientPorts[1])
+	ss.s.udpRTPListener.removeClient(ss.author.ipAddr(), clientPorts[0])
+	ss.s.udpRTCPListener.removeClient(ss.author.ipAddr(), clientPorts[1])
 }
 
 func (ss *ServerSession) run() {
@@ -1201,9 +1202,12 @@ func (ss *ServerSession) handleRequestInner(sc *ServerConn, req *base.Request) (
 					ss.setuppedTransport = nil
 					ss.propsMutex.Unlock()
 
-					return &base.Response{
-						StatusCode: base.StatusBadRequest,
-					}, err
+					status := base.StatusBadRequest
+					if _, ok := errors.AsType[liberrors.ErrServerMulticastIPUnavailable](err); ok {
+						status = base.StatusServiceUnavailable
+					}
+
+					return &base.Response{StatusCode: status}, err
 				}
 			}
 
@@ -1237,10 +1241,13 @@ func (ss *ServerSession) handleRequestInner(sc *ServerConn, req *base.Request) (
 					th.ClientPorts = inTH.ClientPorts
 					th.ServerPorts = &[2]int{sc.s.udpRTPListener.port(), sc.s.udpRTCPListener.port()}
 				} else {
+					mw := stream.medias[medi].multicastWriter
 					th.Delivery = new(headers.TransportDeliveryMulticast)
-					th.TTL = new(uint(127))
-					th.Destination2 = new(stream.medias[medi].multicastWriter.ip.String())
-					th.Ports = &[2]int{stream.medias[medi].multicastWriter.rtpPort, stream.medias[medi].multicastWriter.rtcpPort}
+					if mw.ip.To4() != nil {
+						th.TTL = new(uint(127))
+					}
+					th.Destination2 = new(mw.ip.String())
+					th.Ports = &[2]int{mw.rtpPort, mw.rtcpPort}
 				}
 
 			default: // TCP
